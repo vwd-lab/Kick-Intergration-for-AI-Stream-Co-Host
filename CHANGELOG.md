@@ -10,7 +10,9 @@ Pusher websocket path.
 
 This is not a git repository, so versions are tracked here by date instead of commit hash.
 
-## 2026-11-18 — Kick fixes 01, 08, 22, 23, 27 (based on direct feedback)
+## 2026-11-12 — Kick fixes 01, 08, 22, 23, 27 (based on direct feedback)
+
+- Housekeeping (Fix 30): `.env.example` lists every setting; `.env` values with `#` or quotes are saved correctly; dependency versions limited to tested major versions; `install.bat` sets up the Python environment.
 
 - Fixed Kick "simple" mode security (Fix 01): every POST now requires a valid
   Kick RSA signature (same check as production listener in `input/kick_webhook.py`).
@@ -115,4 +117,7 @@ This is not a git repository, so versions are tracked here by date instead of co
   downstream).
 - `README.md` — setup sequence, webhook/tunnel requirements, Radeon AI Co-Host
   vs custom-framework plug-in instructions.
-  
+
+## Planned
+
+- (none yet — log changes here as they land)
