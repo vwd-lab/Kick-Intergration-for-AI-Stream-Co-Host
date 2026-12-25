@@ -14,7 +14,9 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 
 try:
     from dotenv import load_dotenv
-    load_dotenv(dotenv_path=os.path.join(_HERE, ".env"))
+    # interpolate=False: read values literally (python-dotenv would otherwise
+    # replace "${...}" inside a value, even in quotes).
+    load_dotenv(dotenv_path=os.path.join(_HERE, ".env"), interpolate=False)
 except ImportError:
     # .env is optional (settings can come from the OS environment), but if
     # there IS a .env, say it's being ignored - silently running with no
@@ -24,21 +26,34 @@ except ImportError:
               "being IGNORED. Fix: python -m pip install -r requirements.txt")
 
 
+def _num(name, default, kind=int):
+    """A number setting from .env. A typo (or a blank value) is reported and
+    the default used, instead of a crash before anything starts."""
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return kind(default)
+    try:
+        return kind(raw)
+    except ValueError:
+        print(f"Warning: {name}={raw!r} in .env isn't a valid number; using {default}.")
+        return kind(default)
+
+
 def _path(value, default):
     """Resolve a relative path against the kit folder, not the CWD."""
     value = (value or "").strip()
     if not value:
         return default
-    return value if os.path.isabs(value) else os.path.join(_HERE, value)
+    return os.path.normpath(value if os.path.isabs(value) else os.path.join(_HERE, value))
 
 
 # --- Kick channel / receiver ---
 KICK_ENABLED = os.getenv("KICK_ENABLED", "1") == "1"
 KICK_CHANNEL = os.getenv("KICK_CHANNEL", "").strip().lower()
 KICK_COMMAND_PREFIX = os.getenv("KICK_COMMAND_PREFIX", "!ask").strip()
-KICK_WEBHOOK_PORT = int(os.getenv("KICK_WEBHOOK_PORT", "8770"))
+KICK_WEBHOOK_PORT = _num("KICK_WEBHOOK_PORT", "8770")
 KICK_WEBHOOK_URL = os.getenv("KICK_WEBHOOK_URL", "").strip().rstrip("/")
-KICK_WEBHOOK_HEALTH_S = int(os.getenv("KICK_WEBHOOK_HEALTH_S", "30"))
+KICK_WEBHOOK_HEALTH_S = _num("KICK_WEBHOOK_HEALTH_S", "30")
 KICK_TUNNEL_URL_FILE = _path(
     os.getenv("KICK_TUNNEL_URL_FILE", ""),
     os.path.join(_HERE, "data", "kick_tunnel_url.txt"),
@@ -52,7 +67,7 @@ KICK_TOKENS_FILE = _path(
     os.getenv("KICK_TOKENS_FILE", ""),
     os.path.join(_HERE, "kick_tokens.json"),
 )
-KICK_SEND_INTERVAL_S = float(os.getenv("KICK_SEND_INTERVAL_S", "2.0"))
+KICK_SEND_INTERVAL_S = _num("KICK_SEND_INTERVAL_S", "2.0", float)
 
 # --- Radeon AI Co-Host mailbox ---
 # On by default: demo_main.py drops each "!ask" chat message into the mailbox

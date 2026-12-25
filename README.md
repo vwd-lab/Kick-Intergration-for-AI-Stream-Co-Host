@@ -172,8 +172,10 @@ python demo_main.py
 ## Requirements
 
 - Python 3
-- `pip install -r requirements.txt` (requests, aiohttp, rich, python-dotenv - without
-  python-dotenv the settings in `.env` are silently ignored)
+- **Easiest:** double-click `install.bat` once. It creates `.venv` in this folder
+  and installs everything below into it; the `.bat` launchers use it automatically.
+- Or by hand: `pip install -r requirements.txt` (requests, aiohttp, rich, python-dotenv -
+  without python-dotenv the settings in `.env` are ignored, and the kit says so)
 
 The GUI (`kick_gui.py`) uses tkinter only, so no extra packages are needed
 to launch.

@@ -150,6 +150,65 @@ def _only_this_user_can_read(path):
     restrict_to_owner(path)
 
 
+# Characters that change a value's meaning when it's written bare (KEY=value):
+# " #" starts a comment, quotes are removed, "${X}" is replaced, and spaces at
+# either end are dropped. A value with any of them is written in quotes.
+_NEEDS_QUOTES = set("#'\"\\$")
+
+
+def env_quote(value):
+    """Write a value so python-dotenv reads back exactly the same text.
+
+    Simple values stay bare (OBS_PORT=4455). Anything else goes in single
+    quotes; inside those only \\\\ and \\' are special, so those two are
+    escaped. (The kit's config.py reads .env with "${...}" replacement off.)
+    """
+    value = str(value)
+    if value == value.strip() and not (_NEEDS_QUOTES & set(value)):
+        return value
+    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+_DOUBLE_QUOTE_ESCAPES = {"\\": "\\", "'": "'", '"': '"', "a": "\a", "b": "\b",
+                         "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
+
+
+def env_unquote(raw):
+    """Read a value the way python-dotenv does: quoted values lose their quotes
+    (and escapes), and a bare value ends at " #" (a comment)."""
+    raw = raw.strip()
+    if raw[:1] in ("'", '"'):
+        quote, out, i = raw[0], [], 1
+        while i < len(raw):
+            c = raw[i]
+            if c == "\\" and i + 1 < len(raw):
+                nxt = raw[i + 1]
+                if quote == "'" and nxt in "\\'":
+                    out.append(nxt)
+                    i += 2
+                    continue
+                if quote == '"' and nxt in _DOUBLE_QUOTE_ESCAPES:
+                    out.append(_DOUBLE_QUOTE_ESCAPES[nxt])
+                    i += 2
+                    continue
+            if c == quote:
+                return "".join(out)
+            out.append(c)
+            i += 1
+        return raw            # no closing quote: dotenv keeps it as typed
+    for i, c in enumerate(raw):
+        if c == "#" and i > 0 and raw[i - 1] in " \t":
+            return raw[:i].strip()
+    return raw
+
+
+def _env_key(stripped_line):
+    k = stripped_line.split("=", 1)[0].strip()
+    if k.startswith("export "):
+        k = k[len("export "):].strip()
+    return k
+
+
 def read_env(path):
     """Return (lines, values) from an existing .env, or ([], {})."""
     if not os.path.exists(path):
@@ -160,25 +219,24 @@ def read_env(path):
     for line in lines:
         s = line.strip()
         if s and not s.startswith("#") and "=" in s:
-            k, v = s.split("=", 1)
-            values[k.strip()] = v.strip()
+            values[_env_key(s)] = env_unquote(s.split("=", 1)[1])
     return lines, values
 
 
 def write_env(path, lines, answers, header):
     """Update answered keys in place, append new ones, keep everything else.
 
-    Values are written unquoted (KEY=value), the same format the kit's GUI
-    reads and writes.
+    Values that need it are quoted (see env_quote), so a value like
+    "abc #1" isn't cut short to "abc" when the bridge reads .env.
     """
     out, done = [], set()
     for line in lines:
         s = line.strip()
         if s and not s.startswith("#") and "=" in s:
-            k = s.split("=", 1)[0].strip()
+            k = _env_key(s)
             if k in answers:
                 if k not in done:
-                    out.append(f"{k}={answers[k]}")
+                    out.append(f"{k}={env_quote(answers[k])}")
                     done.add(k)
                 continue
         out.append(line)
@@ -186,7 +244,7 @@ def write_env(path, lines, answers, header):
         out = list(header)
     for k, v in answers.items():
         if k not in done:
-            out.append(f"{k}={v}")
+            out.append(f"{k}={env_quote(v)}")
     save_atomically(path, "\n".join(out) + "\n")
 
 
